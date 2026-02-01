@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "python_interpreter_in_rust"
+name = "PythonInterpreterInRust"
 version = "0.1.0"

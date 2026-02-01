@@ -1,13 +1,6 @@
 [package]
-name = "python_interpreter_in_rust"
+name = "PythonInterpreterInRust"
 version = "0.1.0"
-edition = "2021"
-authors = ["Python Interpreter in Rust"]
-description = "A Python interpreter written in Rust with lexer, parser, and evaluator"
-license = "MIT"
-
-[[bin]]
-name = "pyrust"
-path = "src/main.rs"
+edition = "2024"
 
 [dependencies]

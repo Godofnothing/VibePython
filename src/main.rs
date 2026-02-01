@@ -2,102 +2,59 @@ mod lexer;
 mod parser;
 mod evaluator;
 
-use std::env;
-use std::fs;
 use std::io::{self, Write};
+use lexer::Lexer;
+use parser::Parser;
+use evaluator::{eval, Environment, Object};
 
 fn main() {
-    let args: Vec<String> = env::args().collect();
+    println!("Hello! This is the Python Interpreter in Rust!");
+    println!("Feel free to type in commands");
 
-    if args.len() > 1 {
-        // Run from file
-        let filename = &args[1];
-        match fs::read_to_string(filename) {
-            Ok(source) => run_source(&source),
-            Err(e) => eprintln!("Error reading file '{}': {}", filename, e),
-        }
-    } else {
-        // REPL mode
-        repl();
-    }
-}
+    let stdin = io::stdin();
+    let mut stdout = io::stdout();
+    let mut env = Environment::new();
 
-fn run_source(source: &str) {
-    let tokens = match lexer::tokenize(source) {
-        Ok(tokens) => tokens,
-        Err(e) => {
-            eprintln!("Lexer error: {}", e);
-            return;
-        }
-    };
-
-    let ast = match parser::parse(tokens) {
-        Ok(ast) => ast,
-        Err(e) => {
-            eprintln!("Parser error: {}", e);
-            return;
-        }
-    };
-
-    let mut env = evaluator::Environment::new();
-    match evaluator::eval_program(&ast, &mut env) {
-        Ok(_) => {},
-        Err(e) => eprintln!("Runtime error: {}", e),
-    }
-}
-
-fn repl() {
-    println!("Python Interpreter in Rust");
-    println!("Type 'exit()' or 'quit()' to exit\n");
-
-    let mut env = evaluator::Environment::new();
-    
     loop {
-        print!(">>> ");
-        io::stdout().flush().unwrap();
+        print!(">> ");
+        stdout.flush().unwrap();
 
         let mut input = String::new();
-        match io::stdin().read_line(&mut input) {
+        match stdin.read_line(&mut input) {
+            Ok(0) => return, // EOF
             Ok(_) => {
-                let input = input.trim();
-                
-                if input.is_empty() {
+                let l = Lexer::new(input);
+                let mut p = Parser::new(l);
+                let program = p.parse_program();
+
+                if !p.errors.is_empty() {
+                    print_parser_errors(p.errors);
                     continue;
                 }
-                
-                if input == "exit()" || input == "quit()" {
-                    break;
-                }
 
-                let tokens = match lexer::tokenize(input) {
-                    Ok(tokens) => tokens,
-                    Err(e) => {
-                        eprintln!("Lexer error: {}", e);
-                        continue;
+                for stmt in program {
+                    let evaluated = eval(&stmt, &mut env);
+                    if let Object::ReturnValue(val) = evaluated {
+                         println!("{}", val);
+                    } else if let Object::Error(msg) = evaluated {
+                        println!("{}", msg);
+                    } else if evaluated != Object::Null {
+                         println!("{}", evaluated);
                     }
-                };
-
-                let ast = match parser::parse(tokens) {
-                    Ok(ast) => ast,
-                    Err(e) => {
-                        eprintln!("Parser error: {}", e);
-                        continue;
-                    }
-                };
-
-                match evaluator::eval_program(&ast, &mut env) {
-                    Ok(value) => {
-                        if let Some(v) = value {
-                            println!("{}", v);
-                        }
-                    },
-                    Err(e) => eprintln!("Runtime error: {}", e),
                 }
             }
-            Err(e) => {
-                eprintln!("Error reading input: {}", e);
-                break;
+            Err(error) => {
+                println!("error: {}", error);
+                return;
             }
         }
+    }
+}
+
+fn print_parser_errors(errors: Vec<String>) {
+    println!("Whoops! We ran into some monkey business here!");
+    println!(" parser errors:");
+    for msg in errors {
+        println!("\t{}", msg);
     }
 }
